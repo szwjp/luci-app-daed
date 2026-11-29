@@ -1,5 +1,3 @@
-local http = require "luci.http"
-
 local m, s ,o
 
 m = Map("daed")
@@ -60,15 +58,19 @@ o:depends("geo_update", "1")
 
 m.apply_on_parse = true
 
--- 只有会影响 daed 启动参数的选项变化时才重启进程：只改 geo 周期/日志保留数量
--- 也重启会白白中断连接（审查 N05）。
+-- 只有会影响 daed 启动参数的选项变化时才重启进程。日志参数（backups/maxsize）
+-- 是 procd 命令行参数，改了必须重启；geo 更新周期/开关只重启 daed-geo-update，
+-- 不打断 daed 的连接（审查 N05）。
 local restart_keys = {
 	"enabled", "listen_addr", "log_maxbackups", "log_maxsize",
 	"delay_start", "wan_timeout", "hijack_resolv",
 }
 local restart_before = {}
 
-m.on_before_commit = function(self)
+-- 快照必须在 Node.parse 之前取：CBI 在 parse 阶段就把表单值写进同一个 uci
+-- cursor，等到 on_before_commit 再读已经是新值，比较永远相等、daed 永不重启
+-- （审查 N05 修复的回归）。on_parse 里读到的才是旧值。
+m.on_parse = function(self)
 	for _, k in ipairs(restart_keys) do
 		restart_before[k] = tostring(self.uci:get("daed", "config", k) or "")
 	end
@@ -77,11 +79,8 @@ end
 m.on_after_apply = function(self)
 	local changed = false
 	for _, k in ipairs(restart_keys) do
-		-- 复选框未勾选时表单里没有该键，回退到已提交的 UCI 值
-		local new = http.formvalue("cbid.daed." .. k)
-		if new == nil then
-			new = self.uci:get("daed", "config", k) or ""
-		end
+		-- apply 之后 cursor 里就是提交后的新值，直接和旧值比
+		local new = self.uci:get("daed", "config", k) or ""
 		if tostring(new) ~= (restart_before[k] or "") then
 			changed = true
 			break

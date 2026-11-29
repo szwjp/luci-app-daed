@@ -33,7 +33,7 @@ include $(TOPDIR)/rules.mk
 # 下面这一整块由 scripts/release-sync.sh 自动同步（本地或 GitHub Action 都可跑）。
 PKG_NAME:=daed
 PKG_VERSION:=2026.11.01
-PKG_RELEASE:=5
+PKG_RELEASE:=6
 
 # szwjp/daed 的完整 release tag —— PKG_SOURCE_URL 用它，不能用 PKG_VERSION 拼，
 # 因为 tag 带 daily 后缀（是 v2.1.1-nightly-YYYYMMDD-<fork7>-<dae7>，不是 v2.1.1-nightly）。
@@ -156,6 +156,10 @@ define Package/daed/install
 	$(INSTALL_BIN) ./files/daed-geo-update $(1)/usr/bin/daed-geo-update
 	$(INSTALL_DIR) $(1)/etc/init.d
 	$(INSTALL_BIN) ./files/daed-geo-update.init $(1)/etc/init.d/daed-geo-update
+
+	# 7. geo 播种函数：init 与 geo-update 共用，避免两份实现各自漂移。
+	$(INSTALL_DIR) $(1)/usr/lib/daed
+	$(INSTALL_DATA) ./files/daed-seed-geo.sh $(1)/usr/lib/daed/seed-geo.sh
 endef
 
 # 升级时必须显式重启：apk 只替换磁盘上的文件，运行中的进程仍持有旧 inode，

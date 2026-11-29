@@ -12,6 +12,9 @@ RESOLV_DAED="/tmp/resolv.conf.daed"
 # /usr/share/v2ray/*.dat：那两个包升级时会把文件覆盖回去，且两个 owner 争同一路径。
 GEO_DIR="/etc/daed/geo"
 
+# geo 播种逻辑与 daed-geo-update 共用同一份实现，避免两处规则漂移。
+[ -r /usr/lib/daed/seed-geo.sh ] && . /usr/lib/daed/seed-geo.sh
+
 # /tmp/resolv.conf 默认已由 netifd 写入 WAN 上游 DNS，劫持属于可选的兜底手段，
 # 因此由 UCI 选项 hijack_resolv（默认关）控制，避免无条件遮蔽 netifd/dnsmasq 的更新。
 is_resolv_hijacked() {
@@ -61,13 +64,9 @@ restore_resolv_conf() {
 # 首次启动时从 v2ray 官方包的文件播种；之后 geo 数据完全由 daed-geo-update 维护，
 # 不再写 v2ray-* 包的文件。
 seed_geo() {
-	local f
-	[ -d "$GEO_DIR" ] || mkdir -p "$GEO_DIR" 2>/dev/null || return 0
-	for f in geoip.dat geosite.dat; do
-		[ -s "$GEO_DIR/$f" ] && continue
-		[ -s "/usr/share/v2ray/$f" ] || continue
-		cp -f "/usr/share/v2ray/$f" "$GEO_DIR/$f" 2>/dev/null
-	done
+	type daed_seed_geo >/dev/null 2>&1 || return 0
+	# 拷贝失败不阻塞 daed 启动（数据缺失由 daed-geo-update / 日志暴露）。
+	daed_seed_geo "$GEO_DIR" || return 0
 }
 
 # 路由器重启后 pppd 往往还要拨 20 秒左右，而 S99 的 daed 早就起来了。

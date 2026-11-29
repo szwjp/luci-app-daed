@@ -6,8 +6,9 @@
 #   https://cdn.jsdelivr.net/gh/Loyalsoldier/v2ray-rules-dat@release/geosite.dat
 # 用 @release 分支而不是 @<tag>：tag 形式的 URL 会 404，分支始终指向最新构建产物。
 #
-# 目标目录：/usr/share/v2ray —— daed 的 init 通过 DAE_LOCATION_ASSET 指到这里，
-# 数据由 v2ray-geoip / v2ray-geosite 两个包提供；daed 只在启动时读取。
+# 目标目录：/etc/daed/geo —— daed 的 init 通过 DAE_LOCATION_ASSET 指到这里。
+# 首次运行从 v2ray-geoip / v2ray-geosite 拥有的 /usr/share/v2ray 播种一份基线，
+# 之后只写本包自己的目录；daed 只在启动时读取。
 #
 # 触发：由 daed-geo-update init 写进 root crontab 的任务调用，也可手工执行。
 #
@@ -27,6 +28,11 @@ set -u
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 export PATH
 
+# geo 播种逻辑与 daed.init 共用同一份实现（/usr/lib/daed/seed-geo.sh）。
+# 由本脚本调用时要写日志，所以置 DAED_SEED_LOG=1。
+[ -r /usr/lib/daed/seed-geo.sh ] && . /usr/lib/daed/seed-geo.sh
+DAED_SEED_LOG=1
+
 CONFIG=daed
 # 本包自有目录：不要写 /usr/share/v2ray，那是 v2ray-geoip / v2ray-geosite 的包文件，
 # 升级那两个包时会被覆盖回去（审查 N02）。首次运行从那里播种一次。
@@ -38,6 +44,8 @@ LOCKFILE=/var/lock/daed-geo-update.lock
 HOST=cdn.jsdelivr.net
 REPO=Loyalsoldier/v2ray-rules-dat
 FILES="geosite.dat geoip.dat"
+# 播种与下载用同一份文件清单，别让两个列表漂移。
+DAED_GEO_FILES="$FILES"
 MIN_BYTES=5000000
 MAX_BYTES=104857600
 MAX_ROUNDS=3
@@ -61,13 +69,27 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-# 默认关闭：只有显式 geo_update=1 才执行（升级不改变用户既有行为，审查 N04）。
+# UCI 布尔值的判定必须和 init 脚本里的 config_get_bool 一致：只有
+# 0/no/off/false/disabled 算关，其余非空值算开。两边口径不一致时会出现
+# 「crontab 里有条目、脚本每次却跳过」的静默失效。
+uci_bool_true() {
+	local value
+	value="$(uci -q get "$CONFIG.config.$1")"
+	[ -n "$value" ] || return 1
+	case "$value" in
+		0|no|off|false|disabled) return 1 ;;
+	esac
+	return 0
+}
+
+# 默认关闭：只有显式开启 geo_update 才执行（升级不改变用户既有行为，审查 N04）。
+# daed-geo-update.init 用 config_get_bool ... 0，未设置同样视为关闭。
 enabled() {
-	[ "$(uci -q get "$CONFIG.config.geo_update")" = "1" ]
+	uci_bool_true geo_update
 }
 
 daemon_enabled() {
-	[ "$(uci -q get "$CONFIG.config.enabled")" = "1" ]
+	uci_bool_true enabled
 }
 
 file_hash() {
@@ -122,13 +144,8 @@ fetch_verified() {
 
 # 首次运行且本包目录还没有 geo 文件时，从 v2ray-* 包的文件复制一份作为基线。
 seed_geo() {
-	local f
-	[ -d "$DIR" ] || mkdir -p "$DIR" || die "无法创建 $DIR"
-	for f in $FILES; do
-		[ -s "$DIR/$f" ] && continue
-		[ -s "/usr/share/v2ray/$f" ] || continue
-		cp -f "/usr/share/v2ray/$f" "$DIR/$f" 2>/dev/null && log "$f: 已从 /usr/share/v2ray 播种"
-	done
+	type daed_seed_geo >/dev/null 2>&1 || die "缺少 /usr/lib/daed/seed-geo.sh"
+	daed_seed_geo "$DIR" || die "无法创建 $DIR"
 }
 
 log "--- start ---"

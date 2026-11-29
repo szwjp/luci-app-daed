@@ -343,6 +343,10 @@ build_one() {
 		chmod 0755 "$temp_pkg_dir/usr/bin/daed-geo-update"
 		cp -fp "$pkg_dir/files/daed-geo-update.init" "$temp_pkg_dir/etc/init.d/daed-geo-update"
 		chmod 0755 "$temp_pkg_dir/etc/init.d/daed-geo-update"
+		# geo 播种函数：init 与 geo-update 共用（被 . 引入，不需要可执行位）
+		mkdir -p "$temp_pkg_dir/usr/lib/daed"
+		cp -fp "$pkg_dir/files/daed-seed-geo.sh" "$temp_pkg_dir/usr/lib/daed/seed-geo.sh"
+		chmod 0644 "$temp_pkg_dir/usr/lib/daed/seed-geo.sh"
 		rm -rf "$src_dir"
 	fi
 

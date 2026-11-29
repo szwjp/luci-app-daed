@@ -19,19 +19,20 @@
 ### 方式 1：直接用 Release 里的包（推荐，无需编译）
 
 每次构建都会发布 6 个资产（两种包格式 × 两个包 + 中文语言包）。下面按本文写作时的
-最新 release 举例（`v2026.11.01-r06`；实际请以 Releases 页的最新 tag 为准）：
+最新 release 举例（`v2026.11.01-r08`；实际请以 Releases 页的最新 tag 为准）：
 
 | 资产 | 用途 |
 |---|---|
-| `daed-2026.11.01-r5.apk` / `.ipk` | daed 二进制（含 procd init、UCI 模板） |
-| `luci-app-daed-2026.11.01-r6.apk` / `.ipk` | LuCI 面板（Lua CBI：设置/仪表板/日志） |
-| `luci-i18n-daed-zh-cn-2026.11.01-r6.apk` / `.ipk` | 中文翻译 |
+| `daed-2026.11.01-r6.apk` / `.ipk` | daed 二进制（含 procd init、UCI 模板） |
+| `luci-app-daed-2026.11.01-r8.apk` / `.ipk` | LuCI 面板（Lua CBI：设置/仪表板/日志） |
+| `luci-i18n-daed-zh-cn-2026.11.01-r8.apk` / `.ipk` | 中文翻译 |
 
 > 版本命名：release tag 用 luci 包的版本 `v<PKG_VERSION>-r<两位 PKG_RELEASE>`（`r1` → `r01`）；
 > 同名 tag 的 release 会被删除后重建（`build.yml` 的发布步骤），本仓资产不做不可变承诺。
 > 资产文件名里的 `-rN` 是**各自包**的 `PKG_RELEASE`。daed 包的 `PKG_RELEASE` 是「同一天第几个
-> daed release」，同一天上游发多次时可能比 tag 里的 rNN 大（例如 tag `v2026.10.17-r02` 下
-> 的资产可能是 `daed-2026.10.17-r2.apk`）。
+> daed release」，同一天上游发多次时会更大（例如 tag `v2026.10.17-r02` 下的资产可能是
+> `daed-2026.10.17-r2.apk`）；**本包自己的文件（init / hotplug / geo 脚本）有改动时也必须
+> 递增**，否则已装旧版的设备 `apk upgrade` 不会重装，修复下发不到存量用户。
 
 **先确认设备用的是哪个包管理器**（OpenWrt 25.12+ 已换成 apk）：
 
@@ -44,8 +45,8 @@ cat /etc/os-release | head -3
 apk 设备（如本项目的 ImmortalWrt 25.12.2 / apk-tools 3.0.5）：
 
 ```bash
-TAG=v2026.11.01-r06   # 换成最新 tag（形如 v<日期>-rNN，NN 两位等宽）
-for f in daed-2026.11.01-r5.apk luci-app-daed-2026.11.01-r6.apk luci-i18n-daed-zh-cn-2026.11.01-r6.apk; do
+TAG=v2026.11.01-r08   # 换成最新 tag（形如 v<日期>-rNN，NN 两位等宽）
+for f in daed-2026.11.01-r6.apk luci-app-daed-2026.11.01-r8.apk luci-i18n-daed-zh-cn-2026.11.01-r8.apk; do
   curl -fsSLO "https://github.com/szwjp/luci-app-daed/releases/download/$TAG/$f"
 done
 scp *.apk root@192.168.1.1:/tmp/
@@ -264,7 +265,7 @@ WAN 超时未就绪时仍会启动（避免线路故障时 daed 永远起不来�
 
 ### geo 数据定时更新
 
-`daed` 只在启动时读取 `geoip.dat` / `geosite.dat`（`DAE_LOCATION_ASSET=/usr/share/v2ray`），
+`daed` 只在启动时读取 `geoip.dat` / `geosite.dat`（`DAE_LOCATION_ASSET=/etc/daed/geo`），
 所以更新后必须重启。包内提供：
 
 | 文件 | 作用 |
