@@ -32,22 +32,22 @@ include $(TOPDIR)/rules.mk
 #
 # 下面这一整块由 scripts/release-sync.sh 自动同步（本地或 GitHub Action 都可跑）。
 PKG_NAME:=daed
-PKG_VERSION:=2026.11.01
-PKG_RELEASE:=6
+PKG_VERSION:=2026.11.29
+PKG_RELEASE:=1
 
 # szwjp/daed 的完整 release tag —— PKG_SOURCE_URL 用它，不能用 PKG_VERSION 拼，
 # 因为 tag 带 daily 后缀（是 v2.1.1-nightly-YYYYMMDD-<fork7>-<dae7>，不是 v2.1.1-nightly）。
-DAED_RELEASE_TAG:=v2.1.1-nightly-20261101-4e7a2ef-e3fee8f
+DAED_RELEASE_TAG:=v2.1.1-nightly-20261129-e7fa08c-0d85246
 # 参考信息：daed 上游版本 + dae-core pin（便于人工核对这次二进制到底是什么）
 DAED_UPSTREAM_VERSION:=2.1.1
-DAECORE_PIN:=e3fee8fbc68a65167af13b685ab0b958757e20ee
+DAECORE_PIN:=0d85246c7aec30ca02bf82fcae213587f162de5c
 
 # 源文件来自 szwjp/daed GitHub Release；asset 名固定，hash 由 release-sync 计算。
 # 约定：PKG_SOURCE_URL 是「目录」，PKG_SOURCE 是「文件名」，
 # 完整地址 = ${PKG_SOURCE_URL}/${PKG_SOURCE}（OpenWrt 与 build-pkg.sh 都按这个来）。
 PKG_SOURCE:=daed-linux-x86_64.tar.gz
 PKG_SOURCE_URL:=https://github.com/szwjp/daed/releases/download/$(DAED_RELEASE_TAG)
-PKG_HASH:=8f9c6b0fb7f9f34f2a166a9c36b7c7021b4e4736935b432f65f5ab9b72790b4a
+PKG_HASH:=2be498c2908ff4bb3fcc08ff9d2015b436715e6f8b2400c654452d30b5d031e0
 
 PKG_LICENSE:=AGPL-3.0-only MIT
 PKG_MAINTAINER:=szwjp <szwjp@users.noreply.github.com>
